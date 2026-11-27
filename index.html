@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>얼음 왕국 탈출 대작전 - 2315 · 오차원 (세로형 2D 점프맵)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    @font-face {
+      font-family: 'NeoDunggeunmo';
+      src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.3/NeoDunggeunmo.woff') format('woff');
+      font-weight: normal;
+      font-style: normal;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #061324;
+      color: #f0f9ff;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    .pixel-font {
+      font-family: 'NeoDunggeunmo', 'Noto Sans KR', monospace;
+    }
+
+    .pixel-box {
+      border: 4px solid #38bdf8;
+      box-shadow: 0 0 0 4px #0c4a6e, 0 12px 28px rgba(0, 0, 0, 0.65);
+      image-rendering: pixelated;
+    }
+
+    .pixel-btn {
+      transition: transform 0.08s ease, filter 0.15s ease;
+      box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+    }
+
+    .pixel-btn:hover:not(:disabled) {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+
+    .pixel-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+    }
+
+    .pixel-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      cursor: pointer;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #38bdf8;
+      border-radius: 4px;
+    }
+
+    @keyframes pulse-border {
+      0%, 100% {
+        border-color: #ef4444;
+        box-shadow: 0 0 0 4px #7f1d1d, 0 0 18px rgba(239, 68, 68, 0.75);
+      }
+      50% {
+        border-color: #fca5a5;
+        box-shadow: 0 0 0 4px #991b1b, 0 0 32px rgba(239, 68, 68, 1);
+      }
+    }
+
+    .danger-pulse {
+      animation: pulse-border 0.65s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-4 bg-gradient-to-b from-slate-950 via-sky-950 to-slate-900">
+
+  <div id="game-wrapper" class="w-full max-w-4xl flex flex-col gap-2 sm:gap-2.5">
+
+    <!-- Top HUD Bar -->
+    <header id="hud-bar" class="bg-slate-900/90 border-2 border-sky-400/80 rounded-xl p-2 sm:p-3 shadow-lg backdrop-blur-sm flex flex-wrap items-center justify-between gap-2">
+      <!-- Team & Stage -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div class="bg-indigo-900/90 border border-indigo-400/60 text-indigo-200 px-2.5 py-1.5 rounded-lg text-xs font-bold hidden sm:flex flex-col leading-tight">
+          <span class="text-[10px] text-indigo-300">모둠 / 학반</span>
+          <span>2315 · 오차원</span>
+        </div>
+        <div class="bg-sky-600 text-white pixel-font px-3 py-1.5 rounded-lg text-sm sm:text-base font-bold shadow-inner flex items-center gap-1.5">
+          <span>❄️</span>
+          <span id="hud-stage">1단계 / 4단계</span>
+        </div>
+        <div class="hidden md:flex flex-col">
+          <span id="hud-stage-name" class="text-sm font-bold text-sky-200">얼음 왕국 수직 탑</span>
+          <span id="hud-state-badge" class="text-xs text-cyan-400">핵심 개념: 고체 · 액체 · 기체</span>
+        </div>
+      </div>
+
+      <!-- Hearts (2 Lives) -->
+      <div class="flex items-center gap-1 bg-slate-950/80 border border-rose-500/50 px-2.5 py-1.5 rounded-lg" title="남은 하트 (하트 2개 소진 시 실패!!)">
+        <span class="text-[11px] text-rose-300 font-bold mr-1 hidden sm:inline">하트</span>
+        <span id="hud-hearts" class="text-base sm:text-lg leading-none tracking-wider">❤️❤️</span>
+      </div>
+
+      <!-- 45s Timer -->
+      <div id="timer-container" class="flex-1 min-w-[130px] max-w-[220px] mx-1">
+        <div class="flex justify-between items-center text-xs mb-1">
+          <span id="timer-label" class="font-bold text-amber-300 flex items-center gap-1">
+            ⏳ 제한 시간 (45초)
+          </span>
+          <span id="timer-text" class="pixel-font font-bold text-sm text-white">45.0s</span>
+        </div>
+        <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-600 p-0.5">
+          <div id="timer-bar" class="h-full bg-gradient-to-r from-cyan-400 via-sky-400 to-amber-300 rounded-full transition-all duration-100" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <!-- Controls: Cooling Item, Hint, Sound -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="btn-use-item" type="button" onclick="useTempItem()" title="냉각 아이템: +12초 연장 & 녹는 발판 응고 복구 [E]"
+          class="pixel-btn bg-gradient-to-b from-cyan-500 to-blue-700 hover:from-cyan-400 hover:to-blue-600 text-white px-2.5 py-1.5 rounded-lg border border-cyan-300 flex items-center gap-1.5 text-xs sm:text-sm font-bold">
+          <span class="text-base">🧪</span>
+          <div class="text-left leading-tight">
+            <div class="hidden sm:block text-[10px] text-cyan-100">냉각(+12s) [E]</div>
+            <div id="hud-item-count" class="pixel-font text-xs sm:text-sm">x 2</div>
+          </div>
+        </button>
+
+        <button type="button" onclick="openHintModal()" title="학습 목표 및 힌트 보기"
+          class="pixel-btn bg-amber-500 hover:bg-amber-400 text-slate-950 px-2.5 py-1.5 rounded-lg border border-amber-200 flex items-center gap-1 text-xs sm:text-sm font-bold">
+          <span>📖</span>
+          <span class="hidden sm:inline">학습힌트</span>
+        </button>
+
+        <button id="btn-sound" type="button" onclick="toggleSound()" title="차갑고 신나는 16비트 BGM & 효과음 켜기/끄기"
+          class="pixel-btn bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-1.5 rounded-lg border border-slate-500 text-xs sm:text-sm font-bold flex items-center gap-1">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label" class="hidden sm:inline text-xs">BGM ON</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Mission Objective Banner -->
+    <div id="mission-banner" class="bg-sky-950/90 border border-sky-500/60 rounded-lg px-3 py-2 flex items-center justify-between text-xs sm:text-sm shadow">
+      <div class="flex items-center gap-2">
+        <span class="bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded font-bold border border-cyan-400/40 shrink-0">45초 점프미션</span>
+        <span id="mission-text" class="text-sky-100 font-medium">A/D 이동, Space 점프로 올라가며 얼음 석판 3개를 조사하고 정상 관문으로 가세요!</span>
+      </div>
+      <span id="mission-progress" class="pixel-font text-amber-300 font-bold ml-2 shrink-0">0 / 3 석판</span>
+    </div>
+
+    <!-- Main Game Canvas Area -->
+    <div id="canvas-container" class="relative w-full aspect-[4/3] sm:aspect-[16/11] max-h-[65vh] bg-slate-950 rounded-xl overflow-hidden pixel-box">
+      <canvas id="gameCanvas" onclick="handleCanvasClick(event)"></canvas>
+
+      <!-- Floating Toast Notification -->
+      <div id="toast-box" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 transition-all duration-300 opacity-0 transform -translate-y-2">
+        <div id="toast-msg" class="bg-slate-900/95 border-2 border-amber-400 text-amber-200 pixel-font px-4 py-2 rounded-lg shadow-xl text-xs sm:text-sm text-center whitespace-nowrap">
+          알림 메시지
+        </div>
+      </div>
+
+      <!-- Interact Prompt Bubble -->
+      <button id="interact-prompt" type="button" onclick="triggerInteraction()"
+        class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-20 pixel-btn bg-amber-400 text-slate-950 border-2 border-white px-4 py-2 rounded-full font-extrabold text-xs sm:text-sm shadow-2xl flex items-center gap-1.5 animate-bounce">
+        <span>⚡</span>
+        <span id="interact-label">상호작용 [F]</span>
+      </button>
+
+      <!-- Failure Overlay ("실패 !!") -->
+      <div id="screen-fail" class="hidden absolute inset-0 z-50 bg-rose-950/95 flex flex-col items-center justify-center p-5 text-center backdrop-blur-sm">
+        <div class="text-5xl sm:text-6xl mb-3">💔❄️💔</div>
+        <h2 id="fail-title" class="pixel-font text-4xl sm:text-6xl font-extrabold text-rose-300 drop-shadow-[0_4px_12px_rgba(0,0,0,0.9)] mb-3">
+          실패 !!
+        </h2>
+        <p id="fail-reason" class="text-rose-100 text-sm sm:text-base max-w-md mb-6 leading-relaxed">
+          하트 2개를 모두 소진했습니다! 처음 화면으로 돌아가 다시 도전해 보세요.
+        </p>
+        <button id="btn-fail-return" type="button" onclick="returnToStartScreen()"
+          class="pixel-btn bg-gradient-to-r from-rose-500 to-amber-500 text-slate-950 pixel-font text-lg sm:text-2xl px-8 py-3.5 rounded-xl border-2 border-white font-extrabold shadow-xl">
+          🏠 처음 화면으로 돌아가기 [F]
+        </button>
+      </div>
+
+      <!-- Start Screen Overlay -->
+      <div id="screen-start" class="absolute inset-0 z-30 bg-gradient-to-b from-slate-950/92 via-sky-950/92 to-slate-900/95 flex flex-col items-center justify-center p-4 sm:p-6 text-center backdrop-blur-sm overflow-y-auto">
+        <div class="inline-flex items-center gap-2 bg-cyan-500/20 border border-cyan-400 text-cyan-200 text-xs sm:text-sm px-3 py-1 rounded-full mb-2 font-bold">
+          <span>🧊 세로형 2D 점프맵 · 45초 제한 · 하트 2개</span>
+          <span>|</span>
+          <span>2315 · 오차원</span>
+        </div>
+        <h1 class="pixel-font text-2xl sm:text-4xl md:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-cyan-200 via-sky-300 to-indigo-200 drop-shadow-[0_4px_4px_rgba(0,0,0,0.8)] mb-2.5">
+          ❄️ 얼음 왕국 탈출 대작전 ❄️
+        </h1>
+        <p class="text-sky-100/90 text-xs sm:text-sm max-w-xl mb-4 leading-relaxed">
+          얼음 발판을 밟고 위로 올라가는 <strong class="text-cyan-300">세로형 2D 점프맵</strong>입니다!<br/>
+          단계별 <strong class="text-amber-300">45초 제한 시간</strong>과 <strong class="text-rose-300">하트 2개</strong>로 물질의 상태 변화 미션을 클리어하세요!
+        </p>
+
+        <!-- Key Guide Box -->
+        <div class="flex flex-wrap justify-center gap-2 sm:gap-3 mb-4 text-xs">
+          <span class="bg-slate-900/90 border border-sky-400/50 px-3 py-1.5 rounded-lg text-sky-200">
+            <strong class="text-amber-300">A / D</strong> : 좌우 이동
+          </span>
+          <span class="bg-slate-900/90 border border-sky-400/50 px-3 py-1.5 rounded-lg text-sky-200">
+            <strong class="text-amber-300">Space</strong> : 점프 (2단 점프 가능)
+          </span>
+          <span class="bg-slate-900/90 border border-sky-400/50 px-3 py-1.5 rounded-lg text-sky-200">
+            <strong class="text-amber-300">F</strong> : 상호작용 / 확인 및 계속하기
+          </span>
+          <span class="bg-slate-900/90 border border-sky-400/50 px-3 py-1.5 rounded-lg text-sky-200">
+            <strong class="text-cyan-300">E</strong> : 냉각 아이템 (+12초)
+          </span>
+        </div>
+
+        <!-- Stage Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full max-w-3xl mb-5 text-left">
+          <div class="bg-slate-900/85 border border-sky-500/40 rounded-lg p-2.5">
+            <div class="text-cyan-400 font-bold text-xs mb-1">1단계 (45초)</div>
+            <div class="text-slate-300 text-[11px]">석판 3개 조사 & 고·액·기 퀴즈</div>
+          </div>
+          <div class="bg-slate-900/85 border border-sky-500/40 rounded-lg p-2.5">
+            <div class="text-amber-400 font-bold text-xs mb-1">2단계 (45초)</div>
+            <div class="text-slate-300 text-[11px]">융해 · 응고 얼음벽 돌파 점프</div>
+          </div>
+          <div class="bg-slate-900/85 border border-sky-500/40 rounded-lg p-2.5">
+            <div class="text-emerald-400 font-bold text-xs mb-1">3단계 (45초)</div>
+            <div class="text-slate-300 text-[11px]">녹는 얼음 발판 & 2중 응고 마법진</div>
+          </div>
+          <div class="bg-slate-900/85 border border-sky-500/40 rounded-lg p-2.5">
+            <div class="text-rose-400 font-bold text-xs mb-1">4단계 (45초)</div>
+            <div class="text-slate-300 text-[11px]">수증기 시야 속 열쇠 & 기화·액화</div>
+          </div>
+        </div>
+
+        <button id="btn-start-game" type="button" onclick="startGame()"
+          class="pixel-btn bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 text-white pixel-font text-lg sm:text-2xl px-8 py-3.5 rounded-xl border-2 border-cyan-200 shadow-lg font-bold tracking-wider">
+          ▶ 점프맵 시작하기 [F / 클릭]
+        </button>
+      </div>
+
+      <!-- Quiz & Clue Modal Overlay -->
+      <div id="modal-quiz" class="hidden absolute inset-0 z-40 bg-slate-950/85 flex items-center justify-center p-3 sm:p-5 backdrop-blur-sm">
+        <div class="bg-slate-900 border-2 border-sky-400 rounded-2xl w-full max-w-lg p-4 sm:p-6 shadow-2xl flex flex-col max-h-full overflow-y-auto">
+          <div class="flex items-center justify-between border-b border-slate-700 pb-2.5 mb-3">
+            <span id="quiz-badge" class="bg-sky-500/20 text-sky-300 border border-sky-400/50 text-xs font-bold px-2.5 py-1 rounded-md">
+              과학 미션 퀴즈
+            </span>
+            <button type="button" onclick="closeQuizModal()" class="text-slate-400 hover:text-white text-lg font-bold px-2">✕</button>
+          </div>
+
+          <h3 id="quiz-title" class="text-base sm:text-lg font-bold text-white mb-2 leading-snug">
+            문제 제목
+          </h3>
+          <p id="quiz-desc" class="text-xs sm:text-sm text-sky-200/90 bg-slate-800/80 p-3 rounded-lg border border-slate-700 mb-4 leading-relaxed whitespace-pre-line">
+            문제 설명 또는 석판 내용
+          </p>
+
+          <div id="quiz-options" class="flex flex-col gap-2 mb-3"></div>
+          <div id="quiz-feedback" class="hidden rounded-lg p-3 text-xs sm:text-sm leading-relaxed mb-3"></div>
+
+          <div id="quiz-footer" class="flex justify-end gap-2 mt-auto pt-2">
+            <button id="btn-quiz-close" type="button" onclick="closeQuizModal()" class="hidden pixel-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-5 py-2 rounded-lg text-sm">
+              확인 및 계속하기 [F]
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Learning Goal & Hint Modal -->
+      <div id="modal-hint" class="hidden absolute inset-0 z-40 bg-slate-950/85 flex items-center justify-center p-3 sm:p-5 backdrop-blur-sm">
+        <div class="bg-slate-900 border-2 border-amber-400 rounded-2xl w-full max-w-lg p-4 sm:p-6 shadow-2xl max-h-full overflow-y-auto">
+          <div class="flex items-center justify-between border-b border-slate-700 pb-2.5 mb-3">
+            <h3 class="pixel-font text-lg text-amber-300 font-bold">📖 과학 학습 노트 & 공략 팁</h3>
+            <button type="button" onclick="closeHintModal()" class="text-slate-400 hover:text-white text-lg font-bold px-2">✕</button>
+          </div>
+
+          <div class="space-y-3 text-xs sm:text-sm text-slate-200">
+            <div class="bg-slate-800/90 p-3 rounded-lg border border-cyan-500/40">
+              <div class="font-bold text-cyan-300 mb-1">1. 물질의 세 가지 상태 & 입자 배열</div>
+              <ul class="list-disc list-inside space-y-1 text-slate-300">
+                <li><strong class="text-white">고체(얼음):</strong> 입자 거리가 가깝고 규칙적이며 모양과 부피가 일정함</li>
+                <li><strong class="text-white">액체(물):</strong> 입자가 비교적 자유롭게 이동하며 모양은 변하나 부피는 일정함</li>
+                <li><strong class="text-white">기체(수증기):</strong> 입자 운동이 매우 활발하고 거리가 멀어 모양과 부피가 모두 변함</li>
+              </ul>
+            </div>
+
+            <div class="bg-slate-800/90 p-3 rounded-lg border border-amber-500/40">
+              <div class="font-bold text-amber-300 mb-1">2. 상태 변화와 열에너지 출입</div>
+              <ul class="list-disc list-inside space-y-1 text-slate-300">
+                <li><strong class="text-rose-300">열 흡수:</strong> 융해(고→액), 기화(액→기), 승화(고→기)</li>
+                <li><strong class="text-sky-300">열 방출:</strong> 응고(액→고), 액화(기→액), 승화(기→고)</li>
+              </ul>
+            </div>
+
+            <div class="bg-sky-950/90 p-3 rounded-lg border border-sky-400/50">
+              <div class="font-bold text-sky-200 mb-1">💡 현재 스테이지 공략 팁</div>
+              <p id="hint-stage-tip" class="text-sky-100">각 스테이지 제한 시간은 45초, 하트는 2개입니다! [A/D] 이동, [Space] 점프, [F] 상호작용을 활용하세요.</p>
+            </div>
+          </div>
+
+          <div class="mt-4 flex justify-end">
+            <button type="button" onclick="closeHintModal()" class="pixel-btn bg-amber-400 text-slate-950 font-bold px-5 py-2 rounded-lg text-sm">
+              확인 및 계속하기 [F]
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ending / Victory Screen -->
+      <div id="screen-ending" class="hidden absolute inset-0 z-40 bg-gradient-to-b from-slate-950/95 via-sky-950/95 to-indigo-950/95 flex flex-col items-center justify-center p-4 sm:p-6 text-center overflow-y-auto">
+        <div class="text-3xl sm:text-5xl mb-2 animate-bounce">🎉👑❄️</div>
+        <h2 class="pixel-font text-2xl sm:text-4xl font-extrabold text-amber-300 drop-shadow mb-1">
+          얼음 왕국 점프맵 탈출 성공!
+        </h2>
+        <p class="text-sky-200 text-xs sm:text-sm mb-4">
+          2315 오차원 모둠의 과학 상태 변화 미션을 완벽히 클리어했습니다!
+        </p>
+
+        <div class="flex flex-wrap justify-center gap-3 sm:gap-5 bg-slate-900/90 border border-sky-400/50 rounded-xl px-5 py-3 mb-4">
+          <div class="text-center">
+            <div class="text-[11px] text-slate-400">총 소요 시간</div>
+            <div id="end-time" class="pixel-font text-lg sm:text-xl font-bold text-cyan-300">00초</div>
+          </div>
+          <div class="w-px bg-slate-700"></div>
+          <div class="text-center">
+            <div class="text-[11px] text-slate-400">남은 하트</div>
+            <div id="end-hearts" class="text-lg sm:text-xl">❤️❤️</div>
+          </div>
+          <div class="w-px bg-slate-700"></div>
+          <div class="text-center">
+            <div class="text-[11px] text-slate-400">해결한 퀴즈</div>
+            <div id="end-quiz-count" class="pixel-font text-lg sm:text-xl font-bold text-emerald-400">0문제</div>
+          </div>
+        </div>
+
+        <button type="button" onclick="returnToStartScreen()"
+          class="pixel-btn bg-gradient-to-r from-emerald-500 to-teal-600 text-white pixel-font text-base sm:text-xl px-7 py-3 rounded-xl border-2 border-emerald-200 font-bold">
+          확인 및 처음 화면으로 [F]
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Touch / On-Screen Controls -->
+    <div class="flex items-center justify-between bg-slate-900/80 border border-slate-700/80 rounded-xl p-2 sm:px-4 gap-2">
+      <div class="text-xs text-slate-300 hidden sm:block">
+        <strong class="text-amber-300">[A / D]</strong> 이동 · <strong class="text-amber-300">[Space]</strong> 점프 · <strong class="text-amber-300">[F]</strong> 조사/확인 · <strong class="text-cyan-300">[E]</strong> 냉각(+12s)
+      </div>
+      <div class="flex items-center justify-between w-full sm:w-auto gap-2.5 mx-auto sm:mx-0">
+        <button type="button"
+          onpointerdown="setVirtualKey('KeyA', true)" onpointerup="setVirtualKey('KeyA', false)"
+          onpointerleave="setVirtualKey('KeyA', false)" onpointercancel="setVirtualKey('KeyA', false)"
+          class="pixel-btn bg-slate-700 active:bg-sky-600 text-white rounded-lg px-4 py-2.5 font-bold text-sm">
+          ◀ A
+        </button>
+        <button type="button"
+          onpointerdown="setVirtualKey('KeyD', true)" onpointerup="setVirtualKey('KeyD', false)"
+          onpointerleave="setVirtualKey('KeyD', false)" onpointercancel="setVirtualKey('KeyD', false)"
+          class="pixel-btn bg-slate-700 active:bg-sky-600 text-white rounded-lg px-4 py-2.5 font-bold text-sm">
+          D ▶
+        </button>
+        <button type="button" onpointerdown="triggerJumpInput()"
+          class="pixel-btn bg-sky-600 active:bg-sky-500 text-white rounded-lg px-4 py-2.5 font-extrabold text-xs sm:text-sm border border-sky-300">
+          ⬆ 점프 [Space]
+        </button>
+        <button type="button" onclick="handleFKeyAction()"
+          class="pixel-btn bg-amber-500 active:bg-amber-400 text-slate-950 font-extrabold px-4 py-2.5 rounded-lg border border-amber-200 text-xs sm:text-sm">
+          ⚡ 행동/확인 [F]
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    /**
+     * 얼음 왕국 탈출 대작전 - 세로형 2D 점프맵 (2315 · 오차원)
+     * 조작키: A(왼쪽), D(오른쪽), Space(점프), F(상호작용 및 확인/계속하기), E(냉각 아이템 +12s)
+     * 규칙: 각 스테이지 45초 제한 시간, 하트 2개(0개 시 "실패 !!" 후 시작 화면 복귀)
+     */
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const VIEW_W = 800;
+    const VIEW_H = 520;
+    const WORLD_H = 1260;
+
+    // ============================================================================
+    // Web Audio API: 차갑고 신나는 16비트 칩튠 BGM & 효과음 엔진
+    // ============================================================================
+    let soundEnabled = true;
+    let audioCtx = null;
+    let bgmTimer = null;
+    let bgmStep = 0;
+
+    const ICY_MELODY = [
+      659.25, 783.99, 1046.50, 987.77, 783.99, 880.00, 1046.50, 1174.66,
+      1046.50, 783.99, 659.25, 587.33, 659.25, 783.99, 880.00, 783.99,
+      698.46, 880.00, 1046.50, 1174.66, 1318.51, 1174.66, 1046.50, 880.00,
+      783.99, 987.77, 1174.66, 1318.51, 1567.98, 1318.51, 1174.66, 987.77
+    ];
+
+    const ICY_BASS = [
+      130.81, 0, 196.00, 0, 130.81, 0, 196.00, 0,
+      110.00, 0, 164.81, 0, 110.00, 0, 164.81, 0,
+      174.61, 0, 261.63, 0, 174.61, 0, 261.63, 0,
+      196.00, 0, 293.66, 0, 196.00, 0, 246.94, 0
+    ];
+
+    function getAudioContext() {
+      try {
+        if (!audioCtx) {
+          const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtxClass) {
+            audioCtx = new AudioCtxClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      } catch (err) {
+        // Audio context unavailable
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, type, startTime, duration, volume = 0.12, endFreq = null) {
+      if (!freq || freq <= 0 || !soundEnabled) return;
+      const ac = getAudioContext();
+      if (!ac) return;
+
+      try {
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, startTime);
+        if (endFreq) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), startTime + duration);
+        }
+
+        gain.gain.setValueAtTime(volume, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(startTime);
+        osc.stop(startTime + duration);
+      } catch (err) {
+        // Ignore oscillator scheduling issues
+      }
+    }
+
+    function startUpbeatIcyBGM() {
+      if (bgmTimer) return;
+      bgmTimer = setInterval(() => {
+        if (!soundEnabled || state.status !== 'playing') return;
+        const ac = getAudioContext();
+        if (!ac || ac.state !== 'running') return;
+
+        const now = ac.currentTime;
+        const leadNote = ICY_MELODY[bgmStep % ICY_MELODY.length];
+        const bassNote = ICY_BASS[bgmStep % ICY_BASS.length];
+
+        playTone(leadNote, 'triangle', now, 0.13, 0.06);
+        if (bgmStep % 2 === 0) {
+          playTone(leadNote * 2, 'sine', now, 0.08, 0.022);
+        }
+        if (bassNote > 0) {
+          playTone(bassNote, 'square', now, 0.14, 0.04);
+        }
+        bgmStep = (bgmStep + 1) % ICY_MELODY.length;
+      }, 165);
+    }
+
+    function playSFX(type) {
+      if (!soundEnabled) return;
+      const ac = getAudioContext();
+      if (!ac) return;
+
+      try {
+        const now = ac.currentTime;
+        if (type === 'jump') {
+          playTone(330, 'square', now, 0.11, 0.09, 660);
+        } else if (type === 'clue') {
+          playTone(587.33, 'triangle', now, 0.11, 0.14);
+          playTone(880.00, 'triangle', now + 0.08, 0.2, 0.14);
+        } else if (type === 'correct') {
+          playTone(523.25, 'square', now, 0.09, 0.11);
+          playTone(659.25, 'square', now + 0.08, 0.09, 0.11);
+          playTone(783.99, 'square', now + 0.16, 0.22, 0.13);
+        } else if (type === 'stageClear') {
+          [523.25, 659.25, 783.99, 1046.50].forEach((f, idx) => {
+            playTone(f, 'square', now + idx * 0.09, 0.14, 0.13);
+          });
+        } else if (type === 'wrong' || type === 'hurt') {
+          playTone(220, 'sawtooth', now, 0.15, 0.15, 135);
+          playTone(155, 'sawtooth', now + 0.14, 0.25, 0.15, 95);
+        } else if (type === 'item') {
+          playTone(783.99, 'sine', now, 0.08, 0.15);
+          playTone(1046.50, 'sine', now + 0.07, 0.08, 0.15);
+          playTone(1318.51, 'triangle', now + 0.14, 0.22, 0.15);
+        } else if (type === 'win') {
+          [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98].forEach((f, idx) => {
+            playTone(f, 'square', now + idx * 0.1, 0.18, 0.14);
+          });
+        }
+      } catch (err) {
+        // Ignore SFX error
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+      document.getElementById('sound-label').textContent = soundEnabled ? 'BGM ON' : 'BGM OFF';
+      if (soundEnabled) {
+        getAudioContext();
+        startUpbeatIcyBGM();
+        playSFX('clue');
+      }
+      showToast(soundEnabled ? '🔊 차갑고 신나는 BGM과 효과음이 켜졌습니다!' : '🔇 소리가 꺼졌습니다.');
+    }
+
+    // ============================================================================
+    // 과학 퀴즈 풀 & 석판 콘텐츠 (랜덤 문항 지원)
+    // ============================================================================
+    const CLUE_CONTENT = {
+      stage1_clue1: {
+        badge: '고대 얼음 석판 ① [고체와 액체]',
+        title: '고체(얼음)와 액체(물)의 성질',
+        desc: '• 고체(얼음): 입자 사이의 거리가 가깝고 규칙적으로 배열되어 있어 모양과 부피가 일정합니다.\n• 액체(물): 입자가 비교적 자유롭게 움직여 그릇에 따라 모양은 변하지만 부피는 일정합니다.',
+        isClue: true
+      },
+      stage1_clue2: {
+        badge: '고대 얼음 석판 ② [기체의 성질]',
+        title: '기체(수증기)의 입자 운동',
+        desc: '• 기체(수증기): 입자 사이의 거리가 멀고 사방으로 빠르게 운동하여 모양과 부피가 모두 일정하지 않습니다.\n• 상태가 변해도 물질을 이루는 입자의 종류와 개수는 변하지 않습니다.',
+        isClue: true
+      },
+      stage1_clue3: {
+        badge: '고대 얼음 석판 ③ [온도와 상태 변화]',
+        title: '가열과 냉각에 따른 상태 변화',
+        desc: '• 가열(열 흡수): 고체→액체(융해), 액체→기체(기화)\n• 냉각(열 방출): 기체→액체(액화), 액체→고체(응고)',
+        isClue: true
+      }
+    };
+
+    const QUIZ_POOLS = {
+      stage1_door: [
+        {
+          badge: '1단계 관문 퀴즈 [고체·액체·기체]',
+          title: '얼음이 녹아 물이 되고 끓어 수증기가 될 때 변하지 않는 것은?',
+          desc: '석판 3개의 단서를 떠올려 정상 관문의 봉인을 해제하세요!',
+          options: [
+            '물질을 이루는 입자 사이의 거리',
+            '입자 운동의 활발한 정도와 모양',
+            '물질을 이루는 입자의 종류와 총 개수',
+            '물질이 차지하는 부피와 입자 배열'
+          ],
+          answer: 2,
+          explanation: '정답입니다! 상태가 변해도 입자 자체의 종류와 개수는 변하지 않습니다!',
+          wrongHint: '힌트: 입자가 사라지거나 다른 입자로 바뀌지 않습니다! (하트 -1)'
+        },
+        {
+          badge: '1단계 관문 퀴즈 [물질의 세 가지 상태]',
+          title: '기체 상태의 물질이 고체나 액체와 구별되는 특징으로 옳은 것은?',
+          desc: '기체 입자의 거리와 운동을 떠올려 보세요.',
+          options: [
+            '입자 사이 거리가 매우 가깝고 모양이 일정하다.',
+            '입자 사이 거리가 멀고 자유롭게 퍼져 모양과 부피가 쉽게 변한다.',
+            '담는 그릇이 바뀌어도 부피는 항상 일정하다.',
+            '입자 운동이 거의 없고 한자리에 고정되어 있다.'
+          ],
+          answer: 1,
+          explanation: '정답입니다! 기체는 입자 거리가 멀고 활발하게 움직여 모양과 부피가 모두 변합니다!',
+          wrongHint: '힌트: 수증기처럼 사방으로 퍼지며 담는 공간에 따라 변하는 특징을 찾아보세요! (하트 -1)'
+        }
+      ],
+      stage2_wall1: [
+        {
+          badge: '2단계 융해·응고 미션 ①',
+          title: '얼음벽이 길을 막았습니다! 얼음(고체)이 물(액체)로 변하는 현상은?',
+          desc: '열에너지를 흡수하며 고체가 액체로 녹는 상태 변화 이름을 고르세요.',
+          options: ['응고', '융해', '액화', '승화'],
+          answer: 1,
+          explanation: '정답입니다! 고체가 열을 흡수해 액체로 변하는 현상은 "융해"입니다!',
+          wrongHint: '힌트: 얼음이 녹아 물이 되는 현상을 뜻합니다! (하트 -1)'
+        },
+        {
+          badge: '2단계 융해·응고 미션 ①',
+          title: '초콜릿이나 버터가 따뜻해져 녹아내리는 상태 변화는 무엇일까요?',
+          desc: '고체 상태의 물질이 열을 얻어 액체로 바뀌는 현상을 고르세요.',
+          options: ['기화', '융해', '응고', '액화'],
+          answer: 1,
+          explanation: '정답입니다! 고체가 액체로 녹는 상태 변화는 "융해"입니다!',
+          wrongHint: '힌트: 고체 → 액체 과정의 과학 용어를 떠올려 보세요! (하트 -1)'
+        }
+      ],
+      stage2_door: [
+        {
+          badge: '2단계 정상 퀴즈 [융해와 열에너지]',
+          title: '얼음이 녹아 물이 될 때 주변에서 일어나는 변화로 옳은 것은?',
+          desc: '융해 과정과 열에너지의 관계를 선택하세요.',
+          options: [
+            '주변 열을 흡수하여 주위 온도가 낮아진다.',
+            '주변으로 열을 방출하여 주위 온도가 높아진다.',
+            '열에너지 출입이 전혀 없다.',
+            '입자 운동이 멈추고 고체로 굳어진다.'
+          ],
+          answer: 0,
+          explanation: '정답입니다! 융해가 일어날 때 열에너지를 흡수하므로 주위 온도가 낮아집니다!',
+          wrongHint: '힌트: 아이스박스에 얼음을 넣으면 주변이 시원해지는 이유를 떠올려 보세요! (하트 -1)'
+        }
+      ],
+      stage3_magic1: [
+        {
+          badge: '3단계 1차 응고 마법진 [액체 → 고체]',
+          title: '녹아내리는 얼음 발판을 굳히려면 어떤 상태 변화가 필요할까요?',
+          desc: '물(액체)을 얼음(고체)으로 굳히는 원리를 고르세요.',
+          options: ['기화', '융해', '응고', '액화'],
+          answer: 2,
+          explanation: '정답입니다! 액체가 열을 방출하며 고체로 변하는 현상은 "응고"입니다!',
+          wrongHint: '힌트: 물이 얼어 얼음이 되는 상태 변화입니다! (하트 -1)'
+        }
+      ],
+      stage3_magic2: [
+        {
+          badge: '3단계 2차 응고 마법진 [응고의 특징]',
+          title: '물이 얼음으로 응고할 때 입자 배열과 열 출입으로 옳은 것은?',
+          desc: '응고 마법진을 완성해 발판을 단단하게 만드세요.',
+          options: [
+            '열을 흡수하며 입자 거리가 멀어진다.',
+            '열을 방출하며 입자들이 규칙적으로 배열된다.',
+            '입자 운동이 더 활발해지며 기체가 된다.',
+            '입자 개수가 줄어들며 액체가 된다.'
+          ],
+          answer: 1,
+          explanation: '정답입니다! 응고 시 열을 방출하면서 입자들이 규칙적으로 배열됩니다!',
+          wrongHint: '힌트: 고체 입자는 규칙적으로 배열되며 열을 방출합니다! (하트 -1)'
+        }
+      ],
+      stage4_door: [
+        {
+          badge: '최종 관문 퀴즈 [기화 · 액화]',
+          title: '차가운 컵 표면에 물방울이 맺히는 현상은 무엇일까요?',
+          desc: '기체 상태의 수증기가 열을 방출하며 액체로 변하는 현상을 고르세요.',
+          options: ['기화', '응고', '승화', '액화'],
+          answer: 3,
+          explanation: '정답입니다! 공기 중 수증기(기체)가 식어 물방울(액체)이 되는 현상은 "액화"입니다!',
+          wrongHint: '힌트: 기체가 액체로 변하는 상태 변화 이름입니다! (하트 -1)'
+        },
+        {
+          badge: '최종 관문 퀴즈 [기화 · 액화]',
+          title: '젖은 빨래가 마르거나 냄비 속 물이 끓어 수증기가 되는 현상은?',
+          desc: '액체 상태의 물질이 기체로 변하는 상태 변화를 고르세요.',
+          options: ['기화', '액화', '응고', '승화'],
+          answer: 0,
+          explanation: '정답입니다! 액체가 기체로 변하는 상태 변화는 "기화"입니다!',
+          wrongHint: '힌트: 물(액체) → 수증기(기체)로 바뀌는 현상을 찾아보세요! (하트 -1)'
+        }
+      ]
+    };
+
+    function getQuizData(key) {
+      if (CLUE_CONTENT[key]) {
+        return CLUE_CONTENT[key];
+      }
+      const pool = QUIZ_POOLS[key];
+      if (!pool || pool.length === 0) return null;
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    // ============================================================================
+    // 게임 상태 (45초 제한 시간, 하트 2개, 세로형 2D 점프맵)
+    // ============================================================================
+    const state = {
+      status: 'start', // 'start', 'playing', 'modal', 'fail', 'ending'
+      stage: 1,
+      hearts: 2,
+      maxHearts: 2,
+      invulnTimer: 0,
+
+      startTime: 0,
+      quizzesSolved: 0,
+      items: 2,
+
+      timerActive: false,
+      timeLeft: 45,
+      maxTime: 45,
+
+      player: {
+        x: 400,
+        y: WORLD_H - 95,
+        vx: 0,
+        vy: 0,
+        w: 28,
+        h: 34,
+        speed: 3.5,
+        jumpPower: -10.8,
+        gravity: 0.46,
+        onGround: false,
+        jumpsUsed: 0,
+        maxJumps: 2,
+        coyoteTimer: 0,
+        jumpBufferTimer: 0,
+        dir: 'right',
+        walkFrame: 0
+      },
+      cameraY: WORLD_H - VIEW_H,
+
+      s1Clues: { clue1: false, clue2: false, clue3: false },
+      s2WallCleared: false,
+      s3Magic1Done: false,
+      s3Magic2Done: false,
+      s4HasKey: false,
+
+      platforms: [],
+      interactables: [],
+      particles: [],
+      nearestObj: null,
+      activeQuizKey: null,
+      currentQuizData: null
+    };
+
+    const keys = {};
+
+    function setVirtualKey(code, pressed) {
+      keys[code] = pressed;
+      if (pressed && state.status === 'playing') {
+        getAudioContext();
+        startUpbeatIcyBGM();
+      }
+    }
+
+    function triggerJumpInput() {
+      if (state.status !== 'playing') return;
+      state.player.jumpBufferTimer = 0.14;
+      getAudioContext();
+      startUpbeatIcyBGM();
+    }
+
+    function handleCanvasClick(event) {
+      getAudioContext();
+      startUpbeatIcyBGM();
+
+      if (state.status === 'start') {
+        startGame();
+        return;
+      }
+      if (state.status === 'fail' || state.status === 'ending') {
+        returnToStartScreen();
+        return;
+      }
+      if (state.status !== 'playing') return;
+
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const clickX = ((event.clientX - rect.left) / rect.width) * VIEW_W;
+      const clickY = ((event.clientY - rect.top) / rect.height) * VIEW_H + state.cameraY;
+
+      for (const obj of state.interactables) {
+        if (obj.hidden) continue;
+        if (clickX >= obj.x - 16 && clickX <= obj.x + obj.w + 16 && clickY >= obj.y - 16 && clickY <= obj.y + obj.h + 16) {
+          const dist = Math.hypot((obj.x + obj.w / 2) - state.player.x, (obj.y + obj.h / 2) - state.player.y);
+          if (dist <= 130) {
+            state.nearestObj = obj;
+            triggerInteraction();
+            return;
+          } else {
+            showToast('오브젝트 가까이 이동한 뒤 [F]를 누르거나 클릭하세요!');
+            return;
+          }
+        }
+      }
+
+      if (clickY < state.player.y - 25) {
+        triggerJumpInput();
+      } else if (clickX < state.player.x - 18) {
+        state.player.dir = 'left';
+        state.player.vx = -state.player.speed * 1.15;
+      } else if (clickX > state.player.x + 18) {
+        state.player.dir = 'right';
+        state.player.vx = state.player.speed * 1.15;
+      }
+    }
+
+    // F키: 게임 중에는 상호작용, 모달/실패/엔딩 화면에서는 확인 및 계속하기/처음으로
+    function handleFKeyAction() {
+      getAudioContext();
+      if (state.status === 'start') {
+        startGame();
+      } else if (state.status === 'playing') {
+        triggerInteraction();
+      } else if (state.status === 'modal') {
+        const hintOpen = !document.getElementById('modal-hint').classList.contains('hidden');
+        if (hintOpen) {
+          closeHintModal();
+          return;
+        }
+        const quizOpen = !document.getElementById('modal-quiz').classList.contains('hidden');
+        const closeBtnVisible = !document.getElementById('btn-quiz-close').classList.contains('hidden');
+        if (quizOpen && closeBtnVisible) {
+          closeQuizModal();
+        }
+      } else if (state.status === 'fail' || state.status === 'ending') {
+        returnToStartScreen();
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+
+      if (state.status === 'playing' && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        e.preventDefault();
+      }
+
+      if (e.code === 'Space' && state.status === 'playing') {
+        triggerJumpInput();
+      } else if (e.code === 'KeyF') {
+        e.preventDefault();
+        handleFKeyAction();
+      } else if (e.code === 'KeyE' && state.status === 'playing') {
+        useTempItem();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const txt = document.getElementById('toast-msg');
+      txt.textContent = msg;
+      box.classList.remove('opacity-0', '-translate-y-2');
+      box.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        box.classList.remove('opacity-100', 'translate-y-0');
+        box.classList.add('opacity-0', '-translate-y-2');
+      }, 2600);
+    }
+
+    // 하트 차감 및 0개 시 "실패 !!" 후 시작 화면 복귀
+    function loseHeart(reasonText) {
+      if (state.invulnTimer > 0 && state.timeLeft > 0) return;
+      state.hearts = Math.max(0, state.hearts - 1);
+      state.invulnTimer = 1.1;
+      playSFX('hurt');
+      updateHUD();
+
+      if (state.hearts <= 0) {
+        state.status = 'fail';
+        state.timerActive = false;
+        document.getElementById('fail-title').textContent = '실패 !!';
+        document.getElementById('fail-reason').textContent = `${reasonText} 하트 2개를 모두 소진했습니다!`;
+        document.getElementById('modal-quiz').classList.add('hidden');
+        document.getElementById('modal-hint').classList.add('hidden');
+        document.getElementById('screen-fail').classList.remove('hidden');
+      } else {
+        showToast(`💔 ${reasonText} (남은 하트: ${state.hearts}개)`);
+      }
+    }
+
+    function returnToStartScreen() {
+      state.status = 'start';
+      state.timerActive = false;
+      Object.keys(keys).forEach((k) => { keys[k] = false; });
+      document.getElementById('screen-fail').classList.add('hidden');
+      document.getElementById('screen-ending').classList.add('hidden');
+      document.getElementById('modal-quiz').classList.add('hidden');
+      document.getElementById('modal-hint').classList.add('hidden');
+      document.getElementById('screen-start').classList.remove('hidden');
+      updateHUD();
+    }
+
+    function startGame() {
+      getAudioContext();
+      startUpbeatIcyBGM();
+      playSFX('stageClear');
+
+      Object.keys(keys).forEach((k) => { keys[k] = false; });
+      document.getElementById('screen-start').classList.add('hidden');
+      document.getElementById('screen-fail').classList.add('hidden');
+      document.getElementById('screen-ending').classList.add('hidden');
+      document.getElementById('modal-quiz').classList.add('hidden');
+      document.getElementById('modal-hint').classList.add('hidden');
+
+      state.hearts = 2;
+      state.invulnTimer = 0;
+      state.startTime = Date.now();
+      state.quizzesSolved = 0;
+      state.items = 2;
+      state.status = 'playing';
+      loadStage(1);
+    }
+
+    // 세로형 2D 점프맵 스테이지 구성 (45초 제한 시간)
+    function loadStage(stageNum) {
+      state.stage = stageNum;
+      state.timerActive = true;
+      state.maxTime = 45;
+      state.timeLeft = 45;
+
+      state.player.x = 400;
+      state.player.y = WORLD_H - 95;
+      state.player.vx = 0;
+      state.player.vy = 0;
+      state.player.jumpsUsed = 0;
+      state.player.onGround = false;
+      state.cameraY = WORLD_H - VIEW_H;
+
+      state.s1Clues = { clue1: false, clue2: false, clue3: false };
+      state.s2WallCleared = false;
+      state.s3Magic1Done = false;
+      state.s3Magic2Done = false;
+      state.s4HasKey = false;
+
+      state.platforms = [
+        { x: 40, y: WORLD_H - 50, w: 720, h: 24, type: 'ice', meltTimer: 0 }
+      ];
+      state.interactables = [];
+
+      if (stageNum === 1) {
+        state.platforms.push(
+          { x: 150, y: 1050, w: 190, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 460, y: 920, w: 190, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 220, y: 780, w: 200, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 490, y: 640, w: 190, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 170, y: 490, w: 200, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 430, y: 340, w: 200, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 270, y: 180, w: 260, h: 20, type: 'top', meltTimer: 0 }
+        );
+        state.interactables.push(
+          { id: 'clue1', type: 'tablet', label: '석판 ① 읽기 [F]', x: 225, y: 1006, w: 36, h: 44 },
+          { id: 'clue2', type: 'tablet', label: '석판 ② 읽기 [F]', x: 300, y: 736, w: 36, h: 44 },
+          { id: 'clue3', type: 'tablet', label: '석판 ③ 읽기 [F]', x: 250, y: 446, w: 36, h: 44 },
+          { id: 'gate1', type: 'gate', label: '1단계 정상 관문 [F]', x: 376, y: 120, w: 48, h: 60 }
+        );
+        spawnParticles('snow', 55);
+        showToast('⏱️ 45초! [A/D] 이동, [Space] 점프로 석판 3개를 읽고 정상 관문으로 가세요!');
+      } else if (stageNum === 2) {
+        state.platforms.push(
+          { x: 470, y: 1050, w: 180, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 190, y: 900, w: 190, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 450, y: 750, w: 200, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 210, y: 590, w: 210, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 480, y: 430, w: 190, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 250, y: 270, w: 220, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 280, y: 150, w: 240, h: 20, type: 'top', meltTimer: 0 }
+        );
+        state.interactables.push(
+          { id: 'wall2', type: 'wall', label: '융해 얼음벽 돌파 [F]', x: 295, y: 510, w: 46, h: 80, solid: true },
+          { id: 'gate2', type: 'gate', label: '2단계 융해 관문 [F]', x: 376, y: 90, w: 48, h: 60 }
+        );
+        spawnParticles('snow', 45);
+        showToast('⏱️ 45초! 발판을 밟고 올라가 얼음벽을 녹이고 2단계 관문을 여세요!');
+      } else if (stageNum === 3) {
+        state.platforms.push(
+          { x: 200, y: 1050, w: 170, h: 18, type: 'fragile', meltTimer: 0 },
+          { x: 450, y: 900, w: 180, h: 18, type: 'fragile', meltTimer: 0 },
+          { x: 220, y: 740, w: 180, h: 18, type: 'fragile', meltTimer: 0 },
+          { x: 470, y: 580, w: 180, h: 18, type: 'fragile', meltTimer: 0 },
+          { x: 200, y: 420, w: 180, h: 18, type: 'fragile', meltTimer: 0 },
+          { x: 440, y: 270, w: 180, h: 18, type: 'fragile', meltTimer: 0 },
+          { x: 280, y: 150, w: 240, h: 20, type: 'top', meltTimer: 0 }
+        );
+        state.interactables.push(
+          { id: 'magic1', type: 'crystal', label: '1차 응고 마법진 [F]', x: 520, y: 856, w: 38, h: 44 },
+          { id: 'magic2', type: 'crystal', label: '2차 응고 마법진 [F]', x: 270, y: 376, w: 38, h: 44 },
+          { id: 'gate3', type: 'gate', label: '3단계 응고 관문 [F]', x: 376, y: 90, w: 48, h: 60 }
+        );
+        spawnParticles('droplet', 45);
+        showToast('⏱️ 45초! 응고 마법진 2개를 모두 가동하고 정상 관문으로 점프하세요!');
+      } else if (stageNum === 4) {
+        state.platforms.push(
+          { x: 140, y: 1050, w: 170, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 490, y: 1050, w: 170, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 300, y: 890, w: 200, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 130, y: 730, w: 180, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 490, y: 730, w: 180, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 310, y: 560, w: 180, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 160, y: 390, w: 180, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 460, y: 390, w: 180, h: 18, type: 'ice', meltTimer: 0 },
+          { x: 280, y: 160, w: 240, h: 20, type: 'top', meltTimer: 0 }
+        );
+        const keyOnLeft = Math.random() < 0.5;
+        state.interactables.push(
+          {
+            id: 'key4',
+            type: 'key',
+            label: '황금 열쇠 줍기 [F]',
+            x: keyOnLeft ? 205 : 565,
+            y: 690,
+            w: 32,
+            h: 32
+          },
+          { id: 'gate4', type: 'gate', label: '최종 탈출 관문 [F]', x: 376, y: 100, w: 48, h: 60 }
+        );
+        spawnParticles('steam', 70);
+        showToast('⏱️ 45초! 수증기 시야 속에서 황금 열쇠를 찾고 정상 문으로 탈출하세요!');
+      }
+
+      updateHUD();
+    }
+
+    function spawnParticles(type, count) {
+      state.particles = [];
+      for (let i = 0; i < count; i++) {
+        state.particles.push({
+          type,
+          x: Math.random() * VIEW_W,
+          y: Math.random() * VIEW_H,
+          r: type === 'steam' ? 18 + Math.random() * 24 : 2 + Math.random() * 3,
+          vx: type === 'steam' ? (Math.random() - 0.5) * 0.7 : (Math.random() - 0.5) * 0.5,
+          vy: type === 'steam' ? -0.6 - Math.random() * 0.7 : 0.8 + Math.random() * 1.2,
+          alpha: 0.35 + Math.random() * 0.45
+        });
+      }
+    }
+
+    function useTempItem() {
+      if (state.status !== 'playing') return;
+      if (state.items <= 0) {
+        playSFX('hurt');
+        showToast('❌ 남은 냉각 아이템이 없습니다!');
+        return;
+      }
+      state.items--;
+      playSFX('item');
+      state.timeLeft = Math.min(45, state.timeLeft + 12);
+      for (const plat of state.platforms) {
+        if (plat.type === 'fragile') {
+          plat.meltTimer = 0;
+        }
+      }
+      showToast('🧪 냉각 아이템 사용! 제한 시간 +12초 & 발판 응고 복구!');
+      updateHUD();
+    }
+
+    function updateHUD() {
+      document.getElementById('hud-stage').textContent = `${state.stage}단계 / 4단계`;
+      document.getElementById('hud-item-count').textContent = `x ${state.items}`;
+
+      let heartsStr = '';
+      for (let i = 0; i < state.maxHearts; i++) {
+        heartsStr += i < state.hearts ? '❤️' : '🖤';
+      }
+      document.getElementById('hud-hearts').textContent = heartsStr;
+
+      const clueCount = Object.values(state.s1Clues).filter(Boolean).length;
+      const magicCount = (state.s3Magic1Done ? 1 : 0) + (state.s3Magic2Done ? 1 : 0);
+
+      const meta = {
+        1: {
+          name: '얼음 왕국 수직 탑',
+          concept: '핵심 개념: 고체 · 액체 · 기체',
+          mission: 'A/D 이동, Space 점프로 석판 3개를 읽고 꼭대기 관문으로 가세요!',
+          progress: `${clueCount} / 3 석판`,
+          tip: '1단계에서는 석판 3개를 모두 조사한 뒤 꼭대기 관문에서 [F]를 눌러 퀴즈를 푸세요.'
+        },
+        2: {
+          name: '융해의 얼음 절벽',
+          concept: '핵심 개념: 융해 (고체 → 액체)',
+          mission: '발판을 올라가 얼음벽을 녹이고 꼭대기 관문에서 [F]를 누르세요!',
+          progress: state.s2WallCleared ? '얼음벽 돌파 완료' : '얼음벽 대기중',
+          tip: '2단계 중간 발판의 얼음벽 앞에서 [F]를 눌러 융해 퀴즈를 풀면 길이 열립니다.'
+        },
+        3: {
+          name: '응고의 빙하 계단',
+          concept: '핵심 개념: 응고 (액체 → 고체)',
+          mission: '발판을 밟으며 응고 마법진 2개를 가동하고 꼭대기 관문으로 점프하세요!',
+          progress: `${magicCount} / 2 마법진`,
+          tip: '3단계에서는 양쪽 발판에 있는 1차·2차 응고 마법진을 모두 작동시켜야 관문이 열립니다.'
+        },
+        4: {
+          name: '수증기 안개 탑',
+          concept: '핵심 개념: 기화 · 액화',
+          mission: state.s4HasKey
+            ? '황금 열쇠 획득! 꼭대기 최종 관문으로 올라가 [F]를 누르세요!'
+            : '수증기 속에서 [황금 열쇠]를 찾아 꼭대기 최종 관문으로 올라가세요!',
+          progress: state.s4HasKey ? '열쇠 보유 🔑' : '열쇠 탐색중',
+          tip: '4단계에서는 좌우 중간 발판(y=730) 부근에서 황금 열쇠를 찾은 뒤 꼭대기로 올라가세요!'
+        }
+      }[state.stage];
+
+      document.getElementById('hud-stage-name').textContent = meta.name;
+      document.getElementById('hud-state-badge').textContent = meta.concept;
+      document.getElementById('mission-text').textContent = meta.mission;
+      document.getElementById('mission-progress').textContent = meta.progress;
+      document.getElementById('hint-stage-tip').textContent = meta.tip;
+
+      const pct = Math.max(0, Math.min(100, (state.timeLeft / state.maxTime) * 100));
+      document.getElementById('timer-bar').style.width = `${pct}%`;
+      document.getElementById('timer-text').textContent = `${Math.max(0, state.timeLeft).toFixed(1)}s`;
+
+      const container = document.getElementById('canvas-container');
+      if (state.timeLeft <= 8) {
+        container.classList.add('danger-pulse');
+      } else {
+        container.classList.remove('danger-pulse');
+      }
+    }
+
+    function triggerInteraction() {
+      if (state.status !== 'playing' || !state.nearestObj) return;
+      const obj = state.nearestObj;
+
+      if (obj.id === 'clue1' || obj.id === 'clue2' || obj.id === 'clue3') {
+        playSFX('clue');
+        state.s1Clues[obj.id] = true;
+        openQuizModal(`stage1_${obj.id}`);
+        updateHUD();
+      } else if (obj.id === 'gate1') {
+        if (!state.s1Clues.clue1 || !state.s1Clues.clue2 || !state.s1Clues.clue3) {
+          playSFX('hurt');
+          showToast('🔒 먼저 얼음 석판 3개를 모두 조사해야 합니다!');
+          return;
+        }
+        openQuizModal('stage1_door');
+      } else if (obj.id === 'wall2') {
+        openQuizModal('stage2_wall1');
+      } else if (obj.id === 'gate2') {
+        if (!state.s2WallCleared) {
+          playSFX('hurt');
+          showToast('🔒 먼저 중간 발판의 얼음벽을 녹여 돌파하세요!');
+          return;
+        }
+        openQuizModal('stage2_door');
+      } else if (obj.id === 'magic1') {
+        if (state.s3Magic1Done) {
+          showToast('✅ 1차 마법진은 이미 가동되었습니다!');
+          return;
+        }
+        openQuizModal('stage3_magic1');
+      } else if (obj.id === 'magic2') {
+        if (!state.s3Magic1Done) {
+          playSFX('hurt');
+          showToast('⚠️ 먼저 1차 응고 마법진을 가동하세요!');
+          return;
+        }
+        if (state.s3Magic2Done) {
+          showToast('✅ 2차 마법진도 가동되었습니다!');
+          return;
+        }
+        openQuizModal('stage3_magic2');
+      } else if (obj.id === 'gate3') {
+        if (!state.s3Magic1Done || !state.s3Magic2Done) {
+          playSFX('hurt');
+          showToast('🔒 응고 마법진 2개를 모두 가동해야 합니다!');
+          return;
+        }
+        playSFX('stageClear');
+        showToast('🎉 3단계 클리어! 4단계 수증기 안개 탑으로 이동합니다!');
+        loadStage(4);
+      } else if (obj.id === 'key4') {
+        playSFX('item');
+        state.s4HasKey = true;
+        obj.hidden = true;
+        showToast('🔑 황금 열쇠 획득! 꼭대기 최종 관문으로 올라가세요!');
+        updateHUD();
+      } else if (obj.id === 'gate4') {
+        if (!state.s4HasKey) {
+          playSFX('hurt');
+          showToast('🔒 황금 열쇠가 필요합니다! 수증기 발판에서 열쇠를 찾으세요!');
+          return;
+        }
+        openQuizModal('stage4_door');
+      }
+    }
+
+    function openQuizModal(quizKey) {
+      const data = getQuizData(quizKey);
+      if (!data) return;
+
+      state.status = 'modal';
+      state.activeQuizKey = quizKey;
+      state.currentQuizData = data;
+
+      document.getElementById('quiz-badge').textContent = data.badge;
+      document.getElementById('quiz-title').textContent = data.title;
+      document.getElementById('quiz-desc').textContent = data.desc;
+
+      const optionsBox = document.getElementById('quiz-options');
+      const feedbackBox = document.getElementById('quiz-feedback');
+      const closeBtn = document.getElementById('btn-quiz-close');
+
+      optionsBox.innerHTML = '';
+      feedbackBox.classList.add('hidden');
+      closeBtn.classList.add('hidden');
+
+      if (data.isClue) {
+        closeBtn.classList.remove('hidden');
+      } else {
+        data.options.forEach((optText, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pixel-btn w-full text-left bg-slate-800 hover:bg-sky-900/80 border border-slate-600 hover:border-sky-400 text-slate-100 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition';
+          btn.innerHTML = `<span class="inline-block w-6 h-6 text-center leading-6 rounded-full bg-sky-500/20 text-sky-300 font-bold mr-2">${idx + 1}</span> ${optText}`;
+          btn.onclick = () => handleQuizAnswer(idx, btn);
+          optionsBox.appendChild(btn);
+        });
+      }
+
+      document.getElementById('modal-quiz').classList.remove('hidden');
+    }
+
+    function handleQuizAnswer(selectedIdx, btnElement) {
+      const data = state.currentQuizData;
+      if (!data || data.isClue) return;
+
+      const feedbackBox = document.getElementById('quiz-feedback');
+      const closeBtn = document.getElementById('btn-quiz-close');
+      const allBtns = document.getElementById('quiz-options').querySelectorAll('button');
+
+      if (selectedIdx === data.answer) {
+        playSFX('correct');
+        state.quizzesSolved++;
+        allBtns.forEach((b) => { b.disabled = true; });
+        btnElement.classList.remove('bg-slate-800', 'border-slate-600');
+        btnElement.classList.add('bg-emerald-900/80', 'border-emerald-400', 'text-emerald-100');
+
+        feedbackBox.className = 'rounded-lg p-3 text-xs sm:text-sm leading-relaxed mb-3 bg-emerald-950/90 border border-emerald-400 text-emerald-200';
+        feedbackBox.innerHTML = `<strong>⭕ 정답입니다!</strong><br/>${data.explanation}`;
+        feedbackBox.classList.remove('hidden');
+        closeBtn.classList.remove('hidden');
+      } else {
+        btnElement.disabled = true;
+        btnElement.classList.remove('bg-slate-800', 'border-slate-600');
+        btnElement.classList.add('bg-rose-950/80', 'border-rose-500', 'text-rose-200');
+
+        feedbackBox.className = 'rounded-lg p-3 text-xs sm:text-sm leading-relaxed mb-3 bg-rose-950/90 border border-rose-400 text-rose-200';
+        feedbackBox.innerHTML = `<strong>❌ 오답입니다!</strong><br/>${data.wrongHint}`;
+        feedbackBox.classList.remove('hidden');
+
+        loseHeart('퀴즈 오답!');
+      }
+    }
+
+    function closeQuizModal() {
+      const key = state.activeQuizKey;
+      document.getElementById('modal-quiz').classList.add('hidden');
+      if (state.status === 'fail') return;
+
+      state.status = 'playing';
+      state.activeQuizKey = null;
+      state.currentQuizData = null;
+
+      if (key === 'stage1_door') {
+        playSFX('stageClear');
+        showToast('🎉 1단계 클리어! 2단계 융해의 얼음 절벽으로 이동합니다!');
+        loadStage(2);
+      } else if (key === 'stage2_wall1') {
+        state.s2WallCleared = true;
+        const wall = state.interactables.find((o) => o.id === 'wall2');
+        if (wall) {
+          wall.hidden = true;
+          wall.solid = false;
+        }
+        showToast('💧 얼음벽이 녹아내렸습니다! 꼭대기 관문으로 올라가세요!');
+        updateHUD();
+      } else if (key === 'stage2_door') {
+        playSFX('stageClear');
+        showToast('🎉 2단계 클리어! 3단계 응고의 빙하 계단으로 이동합니다!');
+        loadStage(3);
+      } else if (key === 'stage3_magic1') {
+        state.s3Magic1Done = true;
+        showToast('❄️ 1차 응고 마법진 완료! 2차 마법진으로 이동하세요!');
+        updateHUD();
+      } else if (key === 'stage3_magic2') {
+        state.s3Magic2Done = true;
+        showToast('❄️ 2차 응고 마법진 완료! 꼭대기 관문으로 점프하세요!');
+        updateHUD();
+      } else if (key === 'stage4_door') {
+        state.timerActive = false;
+        triggerVictory();
+      }
+    }
+
+    function openHintModal() {
+      if (state.status === 'playing') {
+        state.status = 'modal';
+        document.getElementById('modal-hint').classList.remove('hidden');
+      }
+    }
+
+    function closeHintModal() {
+      document.getElementById('modal-hint').classList.add('hidden');
+      if (state.status !== 'fail') {
+        state.status = 'playing';
+      }
+    }
+
+    function triggerVictory() {
+      state.status = 'ending';
+      playSFX('win');
+      const totalSec = Math.max(1, Math.floor((Date.now() - state.startTime) / 1000));
+      document.getElementById('end-time').textContent = `${totalSec}초`;
+      document.getElementById('end-hearts').textContent = '❤️'.repeat(state.hearts) || '🖤';
+      document.getElementById('end-quiz-count').textContent = `${state.quizzesSolved}문제`;
+      document.getElementById('screen-ending').classList.remove('hidden');
+    }
+
+    // ============================================================================
+    // 업데이트 루프 (A/D 이동, Space 점프, 45초 타이머, 세로 카메라)
+    // ============================================================================
+    let lastTimestamp = 0;
+
+    function update(dt) {
+      if (state.invulnTimer > 0) {
+        state.invulnTimer = Math.max(0, state.invulnTimer - dt);
+      }
+
+      if (state.status !== 'playing') return;
+
+      // 45초 제한 시간 카운트다운
+      if (state.timerActive) {
+        state.timeLeft -= dt;
+        if (state.timeLeft <= 0) {
+          state.timeLeft = 0;
+          state.invulnTimer = 0;
+          loseHeart('45초 제한 시간 초과!');
+          if (state.status === 'playing') {
+            loadStage(state.stage);
+          }
+          return;
+        }
+        updateHUD();
+      }
+
+      // 3단계 부서지기 쉬운 얼음 발판 서서히 녹음
+      for (const plat of state.platforms) {
+        if (plat.type === 'fragile' && plat.meltTimer > 0) {
+          plat.meltTimer += dt;
+          if (plat.meltTimer >= 2.2) {
+            plat.meltTimer = 0;
+            showToast('💧 얼음 발판이 녹아내려 초기 위치로 복구되었습니다!');
+            state.player.x = 400;
+            state.player.y = WORLD_H - 95;
+            state.player.vx = 0;
+            state.player.vy = 0;
+          }
+        }
+      }
+
+      const p = state.player;
+      let moveDir = 0;
+      if (keys['KeyA'] || keys['ArrowLeft']) moveDir -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) moveDir += 1;
+
+      if (moveDir !== 0) {
+        p.vx = moveDir * p.speed;
+        p.dir = moveDir > 0 ? 'right' : 'left';
+        p.walkFrame += dt * 12;
+      } else {
+        p.vx *= 0.72;
+        if (Math.abs(p.vx) < 0.15) p.vx = 0;
+      }
+
+      // 코요테 타임 & 점프 버퍼
+      if (p.onGround) {
+        p.coyoteTimer = 0.1;
+      } else {
+        p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
+      }
+
+      if (p.jumpBufferTimer > 0) {
+        p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - dt);
+        if (p.coyoteTimer > 0 || p.jumpsUsed < p.maxJumps) {
+          p.vy = p.jumpPower;
+          p.onGround = false;
+          p.coyoteTimer = 0;
+          p.jumpBufferTimer = 0;
+          p.jumpsUsed += 1;
+          playSFX('jump');
+        }
+      }
+
+      // 중력 적용
+      p.vy = Math.min(13.5, p.vy + p.gravity);
+
+      const prevBottom = p.y + p.h / 2;
+      let nextX = Math.max(32, Math.min(VIEW_W - 32, p.x + p.vx));
+      let nextY = p.y + p.vy;
+
+      // 2단계 얼음벽 가로 충돌
+      for (const obj of state.interactables) {
+        if (obj.hidden || !obj.solid) continue;
+        const pLeft = nextX - p.w / 2;
+        const pRight = nextX + p.w / 2;
+        const pTop = p.y - p.h / 2;
+        const pBottom = p.y + p.h / 2;
+        if (pRight > obj.x && pLeft < obj.x + obj.w && pBottom > obj.y && pTop < obj.y + obj.h) {
+          nextX = p.x;
+        }
+      }
+
+      // 세로 발판 착지 판정
+      p.onGround = false;
+      const nextBottom = nextY + p.h / 2;
+      if (p.vy >= 0) {
+        for (const plat of state.platforms) {
+          const withinX = nextX + p.w * 0.35 > plat.x && nextX - p.w * 0.35 < plat.x + plat.w;
+          if (withinX && prevBottom <= plat.y + 8 && nextBottom >= plat.y) {
+            nextY = plat.y - p.h / 2;
+            p.vy = 0;
+            p.onGround = true;
+            p.jumpsUsed = 0;
+            if (plat.type === 'fragile' && plat.meltTimer === 0) {
+              plat.meltTimer = 0.01;
+            }
+            break;
+          }
+        }
+      }
+
+      // 바닥 낙하 방지
+      if (nextY + p.h / 2 > WORLD_H - 50) {
+        nextY = WORLD_H - 50 - p.h / 2;
+        p.vy = 0;
+        p.onGround = true;
+        p.jumpsUsed = 0;
+      }
+
+      p.x = nextX;
+      p.y = nextY;
+
+      // 세로 카메라 추적
+      const targetCamY = Math.max(0, Math.min(WORLD_H - VIEW_H, p.y - VIEW_H * 0.55));
+      state.cameraY += (targetCamY - state.cameraY) * 0.14;
+
+      // 가장 가까운 상호작용 오브젝트 탐색
+      let closest = null;
+      let minDist = 72;
+      for (const obj of state.interactables) {
+        if (obj.hidden) continue;
+        const cx = obj.x + obj.w / 2;
+        const cy = obj.y + obj.h / 2;
+        const d = Math.hypot(cx - p.x, cy - p.y);
+        if (d < minDist) {
+          minDist = d;
+          closest = obj;
+        }
+      }
+      state.nearestObj = closest;
+
+      const promptBtn = document.getElementById('interact-prompt');
+      if (closest) {
+        promptBtn.classList.remove('hidden');
+        document.getElementById('interact-label').textContent = closest.label;
+      } else {
+        promptBtn.classList.add('hidden');
+      }
+
+      // 파티클 업데이트
+      for (const pt of state.particles) {
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        if (pt.y > VIEW_H) { pt.y = 0; pt.x = Math.random() * VIEW_W; }
+        if (pt.y < 0) { pt.y = VIEW_H; pt.x = Math.random() * VIEW_W; }
+        if (pt.x > VIEW_W) pt.x = 0;
+        if (pt.x < 0) pt.x = VIEW_W;
+      }
+    }
+
+    // ============================================================================
+    // 렌더링 (세로형 2D 점프맵 + 수증기 시야 효과)
+    // ============================================================================
+    function draw() {
+      ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+      if (state.stage === 4) {
+        bgGrad.addColorStop(0, '#1e293b');
+        bgGrad.addColorStop(1, '#0f172a');
+      } else {
+        bgGrad.addColorStop(0, '#082f49');
+        bgGrad.addColorStop(1, '#0c4a6e');
+      }
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+      ctx.fillStyle = '#0369a1';
+      ctx.fillRect(0, 0, 22, VIEW_H);
+      ctx.fillRect(VIEW_W - 22, 0, 22, VIEW_H);
+
+      ctx.save();
+      ctx.translate(0, -state.cameraY);
+
+      for (const plat of state.platforms) {
+        if (plat.type === 'top') {
+          ctx.fillStyle = '#fbbf24';
+        } else if (plat.type === 'fragile') {
+          ctx.fillStyle = plat.meltTimer > 0 ? '#f87171' : '#7dd3fc';
+        } else {
+          ctx.fillStyle = '#38bdf8';
+        }
+        ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(plat.x, plat.y, plat.w, 5);
+      }
+
+      for (const obj of state.interactables) {
+        if (obj.hidden) continue;
+        const isNear = state.nearestObj && state.nearestObj.id === obj.id;
+        if (isNear) {
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(obj.x - 5, obj.y - 5, obj.w + 10, obj.h + 10);
+        }
+
+        if (obj.type === 'tablet') {
+          const done = state.s1Clues[obj.id];
+          ctx.fillStyle = done ? '#10b981' : '#38bdf8';
+          ctx.fillRect(obj.x, obj.y, obj.w, obj.h);
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillRect(obj.x + 5, obj.y + 6, obj.w - 10, obj.h - 12);
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 11px NeoDunggeunmo, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(done ? '✔석판' : '📜석판', obj.x + obj.w / 2, obj.y - 8);
+        } else if (obj.type === 'wall') {
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillRect(obj.x, obj.y, obj.w, obj.h);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
+          ctx.fillStyle = '#bae6fd';
+          ctx.font = 'bold 11px NeoDunggeunmo, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('🧊얼음벽[F]', obj.x + obj.w / 2, obj.y - 8);
+        } else if (obj.type === 'crystal') {
+          const done = (obj.id === 'magic1' && state.s3Magic1Done) || (obj.id === 'magic2' && state.s3Magic2Done);
+          ctx.fillStyle = done ? '#34d399' : '#38bdf8';
+          ctx.beginPath();
+          ctx.moveTo(obj.x + obj.w / 2, obj.y);
+          ctx.lineTo(obj.x + obj.w, obj.y + obj.h / 2);
+          ctx.lineTo(obj.x + obj.w / 2, obj.y + obj.h);
+          ctx.lineTo(obj.x, obj.y + obj.h / 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 11px NeoDunggeunmo, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(done ? '✔응고됨' : '❄️응고진', obj.x + obj.w / 2, obj.y - 8);
+        } else if (obj.type === 'key') {
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(obj.x + 10, obj.y + 16, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(obj.x + 17, obj.y + 13, 13, 5);
+          ctx.fillStyle = '#fef08a';
+          ctx.font = 'bold 11px NeoDunggeunmo, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('🔑열쇠', obj.x + obj.w / 2, obj.y - 8);
+        } else if (obj.type === 'gate') {
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(obj.x, obj.y, obj.w, obj.h);
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(obj.x + 4, obj.y + 4, obj.w - 8, obj.h - 8);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 12px NeoDunggeunmo, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('🚪관문[F]', obj.x + obj.w / 2, obj.y - 8);
+        }
+      }
+
+      drawPlayer();
+      ctx.restore();
+
+      for (const pt of state.particles) {
+        if (pt.type === 'snow') {
+          ctx.fillStyle = `rgba(255,255,255,${pt.alpha})`;
+          ctx.fillRect(pt.x, pt.y, pt.r, pt.r);
+        } else if (pt.type === 'droplet') {
+          ctx.fillStyle = `rgba(56,189,248,${pt.alpha})`;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (pt.type === 'steam') {
+          ctx.fillStyle = `rgba(226,232,240,${pt.alpha * 0.45})`;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      if (state.stage === 4 && state.status === 'playing') {
+        const screenPlayerY = state.player.y - state.cameraY;
+        const grad = ctx.createRadialGradient(
+          state.player.x, screenPlayerY, 34,
+          state.player.x, screenPlayerY, 130
+        );
+        grad.addColorStop(0, 'rgba(226, 232, 240, 0.05)');
+        grad.addColorStop(0.65, 'rgba(203, 213, 225, 0.72)');
+        grad.addColorStop(1, 'rgba(148, 163, 184, 0.92)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      }
+    }
+
+    function drawPlayer() {
+      const p = state.player;
+      const blinkSkip = state.invulnTimer > 0 && Math.floor(state.invulnTimer * 16) % 2 === 0;
+      if (blinkSkip) return;
+
+      const bob = p.onGround ? Math.sin(p.walkFrame) * 2 : 0;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(-10, -4 + bob, 20, 16);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(-10, -5 + bob, 20, 5);
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(-9, -18 + bob, 18, 13);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-11, -22 + bob, 22, 7);
+      ctx.fillStyle = '#0f172a';
+      const eyeOffset = p.dir === 'right' ? 3 : -3;
+      ctx.fillRect(-4 + eyeOffset, -13 + bob, 3, 4);
+      ctx.fillRect(2 + eyeOffset, -13 + bob, 3, 4);
+
+      ctx.restore();
+    }
+
+    function resizeCanvas() {
+      canvas.width = VIEW_W;
+      canvas.height = VIEW_H;
+    }
+
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.1, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = function () {
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+      updateHUD();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
